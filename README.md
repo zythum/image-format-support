@@ -146,6 +146,21 @@ HEIF is the interesting one: Safari decodes it with the macOS decoders, Chrome
 does not. That is why the tests compare every probe against an independent
 `<img>` decode instead of asserting a fixed answer.
 
+### JPEG XL
+
+JPEG XL only recently became default-on, so support is still uneven (MDN /
+caniuse, December 2026):
+
+| Browser | JPEG XL |
+| --- | --- |
+| Chrome | 155+ |
+| Edge | not supported |
+| Firefox | 158+ |
+| Safari | 17+ — still images only, rendered after the whole file has downloaded |
+
+For comparison, WebP is supported everywhere (Chrome 32+, Edge 18+, Firefox
+65+, Safari 14+) and AVIF since Chrome 85 / Edge 121 / Firefox 93 / Safari 16.4.
+
 ## Development
 
 ```bash
