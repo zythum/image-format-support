@@ -23,5 +23,27 @@
   "homepage": "https://github.com/zythum/image-format-support#readme",
   "bugs": {
     "url": "https://github.com/zythum/image-format-support/issues"
+  },
+  "files": [
+    "index.js",
+    "index.module.js",
+    "index.d.ts",
+    "index.html",
+    "sample_2x2.avif",
+    "sample_2x2.heif",
+    "sample_2x2.jpg",
+    "sample_2x2.png",
+    "sample_2x2.webp"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run test:node && npm run test:browser",
+    "test:node": "node test/node/verify.mjs",
+    "test:browser": "node test/browser/verify.mjs",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
   }
 }
