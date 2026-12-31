@@ -136,13 +136,61 @@ assert.equal(
   "the other Image's cache should be untouched",
 );
 
-// 8. The UMD file is what `<script>` tags load: it must set a global.
+// 8. decode() can resolve before naturalHeight is populated (Safari's lazy
+//    decoding of data URLs): that must still count as supported.
+class LateDimensionImage {
+  constructor() {
+    this.naturalHeight = 0;
+  }
+  set src(_value) {
+    setTimeout(() => {
+      this.naturalHeight = 2;
+    }, 0);
+  }
+  decode() {
+    return Promise.resolve();
+  }
+}
+assert.deepEqual(await esm.imageFormatSupport({ Image: LateDimensionImage }), {
+  webp: true,
+  avif: true,
+  heif: true,
+  jxl: true,
+});
+
+// If the height never shows up, the format stays unsupported, and a decode()
+// rejection (what an unsupported format does) is unsupported too.
+class ZeroHeightImage {
+  constructor() {
+    this.naturalHeight = 0;
+  }
+  set src(_value) {}
+  decode() {
+    return Promise.resolve();
+  }
+}
+assert.deepEqual(await esm.imageFormatSupport({ Image: ZeroHeightImage }), {
+  webp: false,
+  avif: false,
+  heif: false,
+  jxl: false,
+});
+
+class RejectingImage {
+  set src(_value) {}
+  decode() {
+    return Promise.reject(new Error("EncodingError"));
+  }
+}
+assert.equal(await esm.avifSupport({ Image: RejectingImage }), false);
+
+// 9. The UMD file is what `<script>` tags load: it must set a global.
 const umd = await readFile(path.join(root, pkg.unpkg), "utf8");
 assert.match(umd, /^\(function\(global, factory\)/, "UMD wrapper is missing");
 assert.match(umd, /global\.imageFormatSupport = factory\(\)/, "UMD build does not set the global");
 assert.ok(umd.includes("return imageFormatSupport;"), "UMD build does not return the function");
 
-// 9. Types are emitted by tsc and cover every field of the result.
+// 10. Types are emitted by tsc and cover every field of the result.
 const dts = await readFile(path.join(root, pkg.types), "utf8");
 assert.match(dts, /export type \{ [^}]*ImageFormatSupport[^}]*\}/, "index.d.ts does not export the types");
 assert.match(dts, /declare function imageFormatSupport\(options\?: SupportOptions\)/);

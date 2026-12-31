@@ -1,4 +1,22 @@
-import type { ImageConstructor } from "./types.js";
+import type { ImageConstructor, ImageLike } from "./types.js";
+
+/**
+ * Safari can resolve `decode()` before the image dimensions are populated for
+ * data URLs ("lazy decoding"), so a height of 0 right after the promise settles
+ * does not mean the format is unsupported. Give the event loop a turn — and
+ * then a short delay — before giving up.
+ */
+async function settleHeight(img: ImageLike): Promise<boolean> {
+  if (img.naturalHeight === 2) {
+    return true;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  if (img.naturalHeight === 2) {
+    return true;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  return img.naturalHeight === 2;
+}
 
 /**
  * Decode `url` in a detached image and report whether it produced a 2x2 bitmap.
@@ -13,7 +31,7 @@ export function checkImage(url: string, ImageCtor: ImageConstructor): Promise<bo
   if (typeof img.decode === "function") {
     img.src = url;
     return img.decode().then(
-      () => img.naturalHeight === 2,
+      () => settleHeight(img),
       () => false,
     );
   }
