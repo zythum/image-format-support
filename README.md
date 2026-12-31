@@ -2,7 +2,9 @@
 
 > Detect support for image formats(avif/heif/webp/jxl) in the browser
 
-[![npm](https://img.shields.io/npm/v/image-format-support)](https://www.npmjs.com/package/image-format-support)
+[![npm version](https://img.shields.io/npm/v/image-format-support?logo=npm&logoColor=white)](https://www.npmjs.com/package/image-format-support)
+[![npm downloads](https://img.shields.io/npm/dm/image-format-support?logo=npm&logoColor=white)](https://www.npmjs.com/package/image-format-support)
+[![types](https://img.shields.io/npm/types/image-format-support)](https://www.npmjs.com/package/image-format-support)
 [![license](https://img.shields.io/npm/l/image-format-support)](./LICENSE)
 
 ## Install
