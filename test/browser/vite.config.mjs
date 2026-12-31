@@ -10,7 +10,7 @@ export default defineConfig({
   resolve: {
     // Exercise the built artifact (what gets published), not src/.
     alias: {
-      "image-format-support": path.resolve(repoRoot, "index.module.js"),
+      "image-format-support": path.resolve(repoRoot, "dist/index.js"),
     },
   },
   server: {

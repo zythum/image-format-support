@@ -1,58 +1,62 @@
 /**
  * Node-side checks for image-format-support.
  *
- * The library only does anything in a browser, so this test covers what can be
- * verified without one: the committed artifacts are in sync with src/, the
- * CommonJS entry loads, and package.json's entry points resolve.
+ * The library itself only does anything in a browser, so this covers what can
+ * be verified without one: the vite build's artifacts are present and shaped
+ * as package.json promises, the ESM and CommonJS entries load, and the type
+ * declarations match the returned object.
  *
- * Run with: npm run test:node
+ * Run with: npm run test:node (or `npm test`, which builds first)
  */
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-
-import { build, render } from "../../scripts/build.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
-const require = createRequire(import.meta.url);
-const pkg = require(path.join(root, "package.json"));
+const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 
-// 1. The committed artifacts must match what src/ builds to.
-//    `write: false` so a drifted checkout is reported, not silently fixed.
-for (const { file, changed } of await build({ write: false })) {
-  assert.ok(!changed, `${file} is out of date — run \`npm run build\``);
+const missing = " — run `npm run build` first";
+
+// 1. Every entry point package.json advertises must exist.
+const entryPoints = [
+  pkg.main,
+  pkg.module,
+  pkg.types,
+  pkg.unpkg,
+  pkg.jsdelivr,
+  ...Object.values(pkg.exports["."]),
+];
+for (const entry of entryPoints) {
+  assert.ok(entry, "package.json has an empty entry point");
+  await readFile(path.join(root, entry), "utf8").catch(() => {
+    throw new Error(`${entry} is missing${missing}`);
+  });
 }
 
-// 2. The UMD build must be a pure wrapper around the ESM source: same code,
-//    `export { ... };` swapped for the factory's return value.
-const src = await readFile(path.join(root, "src/index.js"), "utf8");
-const { "index.js": umd } = render(src);
-assert.match(umd, /^\(function \(root, factory\) \{/, "index.js is not UMD-wrapped");
-assert.match(umd, /\nreturn \{ imageFormatSupport \};\n\n\}\)\);$/, "index.js does not return the export");
-assert.ok(umd.includes(src.slice(0, src.lastIndexOf("export"))), "index.js body drifted from src/");
-assert.equal((umd.match(/imageFormatSupport/g) || []).length, 2, "index.js should name the export twice");
+// 2. The ESM entry exposes the named export.
+const esm = await import(path.join(root, pkg.exports["."].import));
+assert.deepEqual(Object.keys(esm), ["imageFormatSupport"]);
+assert.equal(typeof esm.imageFormatSupport, "function");
 
-// 3. package.json entry points exist on disk.
-for (const field of ["main", "module", "types"]) {
-  const file = pkg[field];
-  assert.ok(file, `package.json is missing "${field}"`);
-  const content = await readFile(path.join(root, file), "utf8");
-  assert.ok(content.includes("imageFormatSupport"), `${file} does not mention imageFormatSupport`);
-}
-assert.equal(pkg.main, "index.js");
-assert.equal(pkg.module, "index.module.js");
-assert.equal(pkg.types, "index.d.ts");
+// 3. The CommonJS entry returns the function itself, so both
+//    `require('image-format-support')()` and the browser global work.
+const cjs = (await import("node:module")).createRequire(import.meta.url)(path.join(root, pkg.main));
+assert.equal(typeof cjs, "function", "require() should return the function itself");
 
-// 4. The CommonJS entry loads in Node and exposes the function. Calling it
-//    would hit `new Image()`, which Node does not have — that is browser-only.
-const cjs = require(path.join(root, pkg.main));
-assert.deepEqual(Object.keys(cjs), ["imageFormatSupport"]);
-assert.equal(typeof cjs.imageFormatSupport, "function");
+// 4. The UMD file is what `<script>` tags load: it must set a global.
+const umd = await readFile(path.join(root, pkg.unpkg), "utf8");
+assert.match(umd, /^\(function\(global, factory\)/, "UMD wrapper is missing");
+assert.match(umd, /global\.imageFormatSupport = factory\(\)/, "UMD build does not set the global");
+assert.ok(umd.includes("return imageFormatSupport;"), "UMD build does not return the function");
 
-// 5. The type declaration matches the returned shape.
+// 5. Types are copied from src/ and cover every field of the result.
+assert.equal(
+  await readFile(path.join(root, pkg.types), "utf8"),
+  await readFile(path.join(root, "src/index.d.ts"), "utf8"),
+  "dist/index.d.ts drifted from src/index.d.ts",
+);
 const dts = await readFile(path.join(root, pkg.types), "utf8");
 for (const field of ["webp", "avif", "heif"]) {
   assert.match(dts, new RegExp(`${field}: boolean;`), `index.d.ts is missing ${field}`);

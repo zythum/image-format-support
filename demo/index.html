@@ -12,13 +12,15 @@
   </style>
 </head>
 <body>
-  jpg: <img src="./sample_2x2.jpg" width="20"><br/>
-  webp: <img src="./sample_2x2.webp" width="20"><br/>
-  avif: <img src="./sample_2x2.avif" width="20"><br/>
-  heif: <img src="./sample_2x2.heif" width="20"><br/>
+  jpg: <img src="/samples/sample_2x2.jpg" width="20"><br/>
+  webp: <img src="/samples/sample_2x2.webp" width="20"><br/>
+  avif: <img src="/samples/sample_2x2.avif" width="20"><br/>
+  heif: <img src="/samples/sample_2x2.heif" width="20"><br/>
   <pre id="result"></pre><br/>
-  <script src="./index.js"></script>
-  <script>
+  <script type="module">
+    // Run `npm run dev` and open http://localhost:5173/demo/ to see this page.
+    import { imageFormatSupport } from "/src/index.js";
+
     console.time('costs');
     imageFormatSupport().then((result) => {
       console.timeEnd('costs');

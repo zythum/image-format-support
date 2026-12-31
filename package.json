@@ -11,9 +11,24 @@
     "heif",
     "webp"
   ],
-  "main": "index.js",
-  "module": "index.module.js",
-  "types": "index.d.ts",
+  "type": "module",
+  "main": "./dist/index.umd.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/index.umd.js",
+  "jsdelivr": "./dist/index.umd.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.umd.cjs",
+      "default": "./dist/index.umd.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
   "author": "zythum <zythum02@gmail.com>",
   "license": "ISC",
   "repository": {
@@ -24,23 +39,13 @@
   "bugs": {
     "url": "https://github.com/zythum/image-format-support/issues"
   },
-  "files": [
-    "index.js",
-    "index.module.js",
-    "index.d.ts",
-    "index.html",
-    "sample_2x2.avif",
-    "sample_2x2.heif",
-    "sample_2x2.jpg",
-    "sample_2x2.png",
-    "sample_2x2.webp"
-  ],
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "test": "npm run test:node && npm run test:browser",
+    "dev": "vite",
+    "build": "vite build && vite build --mode umd",
+    "test": "npm run build && npm run test:node && npm run test:browser",
     "test:node": "node test/node/verify.mjs",
     "test:browser": "node test/browser/verify.mjs",
-    "prepublishOnly": "npm run build && npm test"
+    "prepublishOnly": "npm test"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",
