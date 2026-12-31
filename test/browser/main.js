@@ -6,7 +6,7 @@ import { imageFormatSupport } from "image-format-support";
 
 // The data URLs the library probes, read straight out of the source so the
 // independent probe below tests the very same bytes.
-import srcText from "../../src/index.js?raw";
+import srcText from "../../src/index.ts?raw";
 
 // The UMD build, loaded the way a <script> tag on a CDN would load it.
 import umdUrl from "../../dist/index.umd.js?url";

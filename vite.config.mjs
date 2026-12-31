@@ -6,13 +6,14 @@ import { defineConfig } from "vite";
 const root = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * Library build. `npm run build` runs it twice:
+ * Library build. `npm run build` runs it twice, then emits the types:
  *
- *   vite build             -> dist/index.js  (ESM, named export) + dist/index.d.ts
+ *   vite build             -> dist/index.js  (ESM, named export)
  *   vite build --mode umd  -> dist/index.umd.js  (browser global)
  *                             dist/index.umd.cjs (for `require`)
+ *   tsc -p tsconfig.build.json -> dist/index.d.ts
  *
- * The UMD build has its own entry (src/umd.js) because the browser global has
+ * The UMD build has its own entry (src/umd.ts) because the browser global has
  * to stay a callable function — `window.imageFormatSupport()` — while the ESM
  * entry keeps the named export.
  */
@@ -26,13 +27,13 @@ export default defineConfig(({ mode }) => {
       minify: false,
       lib: umd
         ? {
-            entry: path.resolve(root, "src/umd.js"),
+            entry: path.resolve(root, "src/umd.ts"),
             name: "imageFormatSupport",
             formats: ["umd"],
             fileName: () => "index.umd.js",
           }
         : {
-            entry: path.resolve(root, "src/index.js"),
+            entry: path.resolve(root, "src/index.ts"),
             formats: ["es"],
             fileName: () => "index.js",
           },
@@ -40,14 +41,11 @@ export default defineConfig(({ mode }) => {
     plugins: [
       {
         name: "image-format-support-artifacts",
-        // Types are hand-written in src/ and copied alongside the bundle. The
-        // UMD file is duplicated as .cjs so `require()` resolves it under
+        // The UMD file is duplicated as .cjs so `require()` resolves it under
         // "type": "module", while .js stays good for <script> tags on CDNs.
         writeBundle() {
           if (umd) {
             copyFileSync(path.resolve(root, "dist/index.umd.js"), path.resolve(root, "dist/index.umd.cjs"));
-          } else {
-            copyFileSync(path.resolve(root, "src/index.d.ts"), path.resolve(root, "dist/index.d.ts"));
           }
         },
       },

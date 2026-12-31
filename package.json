@@ -41,14 +41,16 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --mode umd",
-    "test": "npm run build && npm run test:node && npm run test:browser",
+    "build": "vite build && vite build --mode umd && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && npm run typecheck && npm run test:node && npm run test:browser",
     "test:node": "node test/node/verify.mjs",
     "test:browser": "node test/browser/verify.mjs",
     "prepublishOnly": "npm test"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }
 }

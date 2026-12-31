@@ -51,13 +51,10 @@ assert.match(umd, /^\(function\(global, factory\)/, "UMD wrapper is missing");
 assert.match(umd, /global\.imageFormatSupport = factory\(\)/, "UMD build does not set the global");
 assert.ok(umd.includes("return imageFormatSupport;"), "UMD build does not return the function");
 
-// 5. Types are copied from src/ and cover every field of the result.
-assert.equal(
-  await readFile(path.join(root, pkg.types), "utf8"),
-  await readFile(path.join(root, "src/index.d.ts"), "utf8"),
-  "dist/index.d.ts drifted from src/index.d.ts",
-);
+// 5. Types are emitted by tsc and cover every field of the result.
 const dts = await readFile(path.join(root, pkg.types), "utf8");
+assert.match(dts, /interface ImageFormatSupport/, "index.d.ts is missing the result type");
+assert.match(dts, /declare function imageFormatSupport\(\): Promise<ImageFormatSupport>;/);
 for (const field of ["webp", "avif", "heif"]) {
   assert.match(dts, new RegExp(`${field}: boolean;`), `index.d.ts is missing ${field}`);
 }

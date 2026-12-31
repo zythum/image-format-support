@@ -42,15 +42,15 @@ imageFormatSupport().then(console.log);
 
 ```bash
 npm install
-npm run dev     # demo page at http://localhost:5173/demo/
-npm run build   # vite -> dist/ (ESM, UMD, types)
-npm test        # build + node checks + browser test in Chrome
+npm run dev        # demo page at http://localhost:5173/demo/
+npm run build      # vite -> dist/ (ESM, UMD) + tsc -> dist/index.d.ts
+npm run typecheck  # tsc --noEmit
+npm test           # build + typecheck + node checks + browser test in Chrome
 ```
 
 ```
-src/index.js     the library (ESM)
-src/umd.js       browser-global entry
-src/index.d.ts   types
+src/index.ts     the library
+src/umd.ts       browser-global entry
 samples/         sample images used by the demo
 demo/            demo page, served by `npm run dev`
 test/            node checks + browser test (Vite + system Chrome)
