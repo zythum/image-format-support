@@ -28,21 +28,25 @@
     "./avif": {
       "types": "./dist/avif.d.ts",
       "import": "./dist/avif.js",
+      "require": "./dist/avif.cjs",
       "default": "./dist/avif.js"
     },
     "./webp": {
       "types": "./dist/webp.d.ts",
       "import": "./dist/webp.js",
+      "require": "./dist/webp.cjs",
       "default": "./dist/webp.js"
     },
     "./heif": {
       "types": "./dist/heif.d.ts",
       "import": "./dist/heif.js",
+      "require": "./dist/heif.cjs",
       "default": "./dist/heif.js"
     },
     "./jxl": {
       "types": "./dist/jxl.d.ts",
       "import": "./dist/jxl.js",
+      "require": "./dist/jxl.cjs",
       "default": "./dist/jxl.js"
     },
     "./package.json": "./package.json"
@@ -62,7 +66,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --mode umd && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build --mode cjs && vite build --mode umd && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && npm run typecheck && npm run test:node && npm run test:browser",
     "test:node": "node test/node/verify.mjs",

@@ -6,16 +6,20 @@ import type { ImageConstructor, ImageLike } from "./types.js";
  * does not mean the format is unsupported. Give the event loop a turn — and
  * then a short delay — before giving up.
  */
-async function settleHeight(img: ImageLike): Promise<boolean> {
+function settleHeight(img: ImageLike): Promise<boolean> {
   if (img.naturalHeight === 2) {
-    return true;
+    return Promise.resolve(true);
   }
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  if (img.naturalHeight === 2) {
-    return true;
-  }
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  return img.naturalHeight === 2;
+  return delay(0).then(() => {
+    if (img.naturalHeight === 2) {
+      return true;
+    }
+    return delay(50).then(() => img.naturalHeight === 2);
+  });
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**

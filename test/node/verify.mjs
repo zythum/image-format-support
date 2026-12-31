@@ -10,7 +10,7 @@
  * Run with: npm run test:node (or `npm test`, which builds first)
  */
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -72,6 +72,20 @@ for (const format of formats) {
       !code.includes(`data:image/${other};base64,`),
       `${format} bundle leaks the ${other} probe image`,
     );
+  }
+
+  // The subpath also has a CommonJS build, so `require` works on any Node.
+  const cjsSub = require(path.join(root, entry.require));
+  assert.equal(typeof cjsSub[`${format}Support`], "function", `${format}.cjs has no ${format}Support`);
+}
+
+// 4b. The build targets ES2017: no `?.`, `??` or async syntax that older
+//     browsers would choke on.
+const distFiles = (await readdir(path.join(root, "dist"))).filter((file) => /\.(c?js)$/.test(file));
+for (const file of distFiles) {
+  const code = await readFile(path.join(root, "dist", file), "utf8");
+  for (const syntax of ["?.", "??", "async "]) {
+    assert.ok(!code.includes(syntax), `dist/${file} still contains ${JSON.stringify(syntax)}`);
   }
 }
 

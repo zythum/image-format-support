@@ -132,6 +132,14 @@ browser cannot decode fails, and the probe reports `false`.
 Results are cached per image implementation (`WeakMap` keyed by the
 constructor), so repeated calls are free.
 
+## Compatibility
+
+- ESM, CommonJS and a UMD global (`window.imageFormatSupport()`): the main
+  entry ships all three, and each format subpath ships ESM + CJS.
+- Needs `Promise` and `WeakMap` (ES2015) — the same as 0.0.x.
+- Built to ES2017 syntax (`build.target`), so browsers as old as Safari 11 /
+  Chrome 58 / Firefox 52 can parse it and report `false` instead of throwing.
+
 ## Browser support (measured)
 
 What `imageFormatSupport()` reports on macOS, cross-checked against a plain
@@ -168,7 +176,7 @@ For comparison, WebP is supported everywhere (Chrome 32+, Edge 18+, Firefox
 ```bash
 npm install
 npm run dev        # demo page at http://localhost:5173/demo/
-npm run build      # vite -> dist/ (ESM, UMD) + tsc -> dist/*.d.ts
+npm run build      # vite -> dist/ (ESM, CJS, UMD) + tsc -> dist/*.d.ts
 npm run typecheck  # tsc --noEmit
 npm test           # build + typecheck + node checks + browser test in Chrome
 ```
