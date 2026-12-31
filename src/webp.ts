@@ -1,14 +1,23 @@
 import { checkImage } from "./checkImage.js";
-import type { SupportOptions } from "./types.js";
+import { resolveImage } from "./resolveImage.js";
+import type { ImageConstructor, SupportOptions } from "./types.js";
 
 const webp = "data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoCAAIAAUAmJaQAA3AA/vz0AAA=";
 
-let supportCache: Promise<boolean> | null = null;
+// One cache entry per Image implementation: a browser <img> and node-canvas's
+// Image can, and do, give different answers.
+const supportCache = new WeakMap<ImageConstructor, Promise<boolean>>();
 
-/** Whether the browser can decode webp images. */
+/** Whether the given (or global) Image implementation can decode webp images. */
 export function webpSupport(options?: SupportOptions): Promise<boolean> {
-  if (!options?.freshCache && supportCache) {
-    return supportCache;
+  const ImageCtor = resolveImage(options);
+  if (!options?.freshCache) {
+    const cached = supportCache.get(ImageCtor);
+    if (cached) {
+      return cached;
+    }
   }
-  return (supportCache = checkImage(webp));
+  const promise = checkImage(webp, ImageCtor);
+  supportCache.set(ImageCtor, promise);
+  return promise;
 }

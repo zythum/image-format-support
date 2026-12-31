@@ -57,6 +57,8 @@ async function run() {
 
   const first = imageFormatSupport();
   const second = imageFormatSupport();
+  // Passing the global Image explicitly must land on the same cache entry.
+  const withGlobalImage = imageFormatSupport({ Image: window.Image });
 
   const result = await first;
   const again = await second;
@@ -97,6 +99,7 @@ async function run() {
     result,
     keyTypes: Object.fromEntries(Object.entries(result).map(([k, v]) => [k, typeof v])),
     cachedPromise: first === second,
+    sameCacheAsGlobal: withGlobalImage === first,
     cachedResult: result === again,
     perFormat,
     subpathCached,

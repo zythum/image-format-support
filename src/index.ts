@@ -2,27 +2,39 @@ import { avifSupport } from "./avif.js";
 import { checkImage } from "./checkImage.js";
 import { heifSupport } from "./heif.js";
 import { jxlSupport } from "./jxl.js";
-import type { ImageFormatSupport, SupportOptions } from "./types.js";
+import { resolveImage } from "./resolveImage.js";
+import type {
+  ImageConstructor,
+  ImageFormatSupport,
+  ImageLike,
+  ImageOption,
+  SupportOptions,
+} from "./types.js";
 import { webpSupport } from "./webp.js";
 
-export type { ImageFormatSupport, SupportOptions };
+export type { ImageConstructor, ImageFormatSupport, ImageLike, ImageOption, SupportOptions };
 
 /**
- * Whether the browser can decode the image format behind an arbitrary data URL.
- * Not cached — the caller owns the URL.
+ * Whether the given (or global) Image implementation can decode the image
+ * behind an arbitrary data URL. Not cached — the caller owns the URL.
  */
-export function supportOf(dataUrl: string): Promise<boolean> {
-  return checkImage(dataUrl);
+export function supportOf(dataUrl: string, options?: ImageOption): Promise<boolean> {
+  return checkImage(dataUrl, resolveImage(options));
 }
 
-let imageSupportCache: Promise<ImageFormatSupport> | null = null;
+// One cache entry per Image implementation.
+const supportCache = new WeakMap<ImageConstructor, Promise<ImageFormatSupport>>();
 
-/** Whether the browser can decode webp, avif, heif and jxl images. */
+/** Whether the given (or global) Image implementation can decode webp, avif, heif and jxl images. */
 export function imageFormatSupport(options?: SupportOptions): Promise<ImageFormatSupport> {
-  if (!options?.freshCache && imageSupportCache) {
-    return imageSupportCache;
+  const ImageCtor = resolveImage(options);
+  if (!options?.freshCache) {
+    const cached = supportCache.get(ImageCtor);
+    if (cached) {
+      return cached;
+    }
   }
-  return (imageSupportCache = Promise.all([
+  const promise = Promise.all([
     webpSupport(options),
     avifSupport(options),
     heifSupport(options),
@@ -34,7 +46,9 @@ export function imageFormatSupport(options?: SupportOptions): Promise<ImageForma
       heif: results[2],
       jxl: results[3],
     };
-  }));
+  });
+  supportCache.set(ImageCtor, promise);
+  return promise;
 }
 
 export { avifSupport, heifSupport, jxlSupport, webpSupport };

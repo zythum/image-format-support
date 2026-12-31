@@ -61,6 +61,11 @@ try {
   // The promise is memoised: repeated calls share one probe and one result.
   assert.equal(result.cachedPromise, true, "imageFormatSupport() should cache its promise");
   assert.equal(result.cachedResult, true, "imageFormatSupport() should cache its result");
+  assert.equal(
+    result.sameCacheAsGlobal,
+    true,
+    "passing the global Image ({ Image: window.Image }) should hit the same cache",
+  );
 
   // The per-format entries agree with the combined result, and the combined
   // detector reuses them instead of probing a second time.

@@ -22,8 +22,8 @@ imageFormatSupport().then((result) => {
 
 ```
 
-The result is cached, so calling it again costs nothing. Pass
-`{ freshCache: true }` to probe again (and replace the cache):
+The result is cached per image implementation, so calling it again costs
+nothing. Pass `{ freshCache: true }` to probe again (and replace that cache):
 
 ```ts
 imageFormatSupport({ freshCache: true }).then(console.log);
@@ -55,10 +55,28 @@ import { supportOf } from 'image-format-support';
 supportOf('data:image/jxl;base64,/woIEBAJCAABADAASxiLFcJJQR6A/gAA').then(console.log);
 ```
 
-### Outside a browser
+### Node / your own Image
 
-There is no `<img>` in Node / SSR / workers, so every detector resolves `false`
-instead of throwing. The result is cached like any other.
+The probe needs an image implementation. In a browser it uses the global
+`Image`; anywhere else — Node, SSR, workers — pass one in. node-canvas ships a
+compatible `Image`:
+
+```ts
+import { Image } from 'canvas';
+import { imageFormatSupport } from 'image-format-support';
+
+const result = await imageFormatSupport({ Image });
+```
+
+Without a global `Image` and without the option, the call throws:
+
+```
+image-format-support: no Image implementation available here. Pass one in,
+e.g. imageFormatSupport({ Image }) — node-canvas exports a compatible Image.
+```
+
+Caches are kept per image implementation, so a browser `<img>` and node-canvas's
+`Image` never share results — they decode different formats.
 
 ### Script tags
 
@@ -95,7 +113,8 @@ src/avif.ts        avif probe -> image-format-support/avif
 src/webp.ts        webp probe -> image-format-support/webp
 src/heif.ts        heif probe -> image-format-support/heif
 src/jxl.ts         jxl probe  -> image-format-support/jxl
-src/checkImage.ts  shared probe helper (img.decode + 2x2 check)
+src/checkImage.ts  shared probe helper (img.decode / load events + 2x2 check)
+src/resolveImage.ts picks the Image implementation, throws when there is none
 src/types.ts       ImageFormatSupport, SupportOptions
 src/umd.ts         browser-global entry
 samples/           sample images used by the demo

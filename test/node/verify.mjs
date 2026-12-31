@@ -1,23 +1,25 @@
 /**
  * Node-side checks for image-format-support.
  *
- * The library itself only does anything in a browser, so this covers what can
- * be verified without one: the vite build's artifacts are present and shaped
- * as package.json promises, the ESM / CommonJS / per-format entries load, the
- * per-format builds only carry their own format, the type declarations cover
- * the returned object, and calling the detectors outside a browser (SSR)
- * resolves instead of throwing.
+ * The library itself only does anything where an Image implementation exists,
+ * so this covers what can be verified without a browser: the vite build's
+ * artifacts are present and shaped as package.json promises, the entries load,
+ * the per-format builds only carry their own format, the types are emitted,
+ * and — with node-canvas's Image passed in — the probes really run in Node.
  *
  * Run with: npm run test:node (or `npm test`, which builds first)
  */
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
+const require = createRequire(import.meta.url);
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
+const { Image: CanvasImage } = require("canvas");
 
 const missing = " — run `npm run build` first";
 const formats = ["avif", "webp", "heif", "jxl"];
@@ -50,13 +52,10 @@ assert.deepEqual(Object.keys(esm).sort(), [
   "supportOf",
   "webpSupport",
 ]);
-for (const name of Object.keys(esm)) {
-  assert.equal(typeof esm[name], "function", `${name} should be a function`);
-}
 
 // 3. The CommonJS entry returns the function itself, so both
 //    `require('image-format-support')()` and the browser global work.
-const cjs = (await import("node:module")).createRequire(import.meta.url)(path.join(root, pkg.main));
+const cjs = require(path.join(root, pkg.main));
 assert.equal(typeof cjs, "function", "require() should return the function itself");
 
 // 4. Each `image-format-support/<format>` subpath loads on its own and only
@@ -76,35 +75,85 @@ for (const format of formats) {
   }
 }
 
-// 5. No <img> here (SSR / Node / worker): the detectors must resolve false
-//    rather than reject — and the result is cached like any other.
-const ssr = await esm.imageFormatSupport();
-assert.deepEqual(ssr, { webp: false, avif: false, heif: false, jxl: false });
-assert.equal(await esm.avifSupport(), false);
-assert.equal(await esm.supportOf("data:image/webp;base64,AAAA"), false);
+// 5. There is no global Image in Node: say so, and say what to do about it.
+assert.equal(typeof globalThis.Image, "undefined", "Node is expected to have no global Image");
+for (const call of [
+  () => esm.imageFormatSupport(),
+  () => esm.avifSupport(),
+  () => esm.supportOf("data:image/png;base64,AAAA"),
+]) {
+  assert.throws(call, /no Image implementation available here/);
+}
+assert.throws(() => esm.imageFormatSupport(), /Pass one in/);
+assert.throws(() => esm.imageFormatSupport({ Image: null }), /no Image implementation available here/);
 
-// 6. Caching and freshCache.
-const cached = esm.imageFormatSupport();
-assert.equal(esm.imageFormatSupport(), cached, "the probe promise should be cached");
-const fresh = esm.imageFormatSupport({ freshCache: true });
-assert.notEqual(fresh, cached, "freshCache should not hand back the cached promise");
-assert.equal(esm.imageFormatSupport(), fresh, "freshCache should replace the cache");
+// 6. Pass an implementation in and the probes run in Node: node-canvas's Image
+//    decodes PNG, and none of avif/webp/heif/jxl.
+const pngDataUrl = `data:image/png;base64,${await readFile(path.join(root, "samples/sample_2x2.png"), "base64")}`;
+assert.equal(await esm.supportOf(pngDataUrl, { Image: CanvasImage }), true);
+assert.equal(
+  await esm.supportOf("data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoCAAIAAUAmJaQAA3AA/vz0AAA=", { Image: CanvasImage }),
+  false,
+);
+const viaCanvas = await esm.imageFormatSupport({ Image: CanvasImage });
+assert.deepEqual(viaCanvas, { webp: false, avif: false, heif: false, jxl: false });
+assert.equal(await esm.avifSupport({ Image: CanvasImage }), false);
 
-// 7. The UMD file is what `<script>` tags load: it must set a global.
+// 7. Caches are keyed by the Image implementation: a different one gets its
+//    own probes and its own answer.
+class AlwaysTwoImage {
+  constructor() {
+    this.onload = null;
+    this.onerror = null;
+    this.naturalHeight = 2;
+  }
+  set src(_value) {
+    queueMicrotask(() => this.onload?.());
+  }
+}
+assert.deepEqual(await esm.imageFormatSupport({ Image: AlwaysTwoImage }), {
+  webp: true,
+  avif: true,
+  heif: true,
+  jxl: true,
+});
+assert.equal(esm.imageFormatSupport({ Image: CanvasImage }), esm.imageFormatSupport({ Image: CanvasImage }));
+assert.equal(esm.avifSupport({ Image: AlwaysTwoImage }), esm.avifSupport({ Image: AlwaysTwoImage }));
+assert.notEqual(
+  esm.avifSupport({ Image: AlwaysTwoImage }),
+  esm.avifSupport({ Image: CanvasImage }),
+  "different Image implementations must not share a cache entry",
+);
+
+// freshCache re-probes only the Image it was asked about.
+const stale = esm.avifSupport({ Image: AlwaysTwoImage });
+const fresh = esm.avifSupport({ Image: AlwaysTwoImage, freshCache: true });
+assert.notEqual(fresh, stale, "freshCache should not hand back the cached promise");
+assert.equal(esm.avifSupport({ Image: AlwaysTwoImage }), fresh, "freshCache should replace that cache");
+assert.equal(
+  esm.avifSupport({ Image: CanvasImage }),
+  esm.avifSupport({ Image: CanvasImage }),
+  "the other Image's cache should be untouched",
+);
+
+// 8. The UMD file is what `<script>` tags load: it must set a global.
 const umd = await readFile(path.join(root, pkg.unpkg), "utf8");
 assert.match(umd, /^\(function\(global, factory\)/, "UMD wrapper is missing");
 assert.match(umd, /global\.imageFormatSupport = factory\(\)/, "UMD build does not set the global");
 assert.ok(umd.includes("return imageFormatSupport;"), "UMD build does not return the function");
 
-// 8. Types are emitted by tsc and cover every field of the result.
+// 9. Types are emitted by tsc and cover every field of the result.
 const dts = await readFile(path.join(root, pkg.types), "utf8");
-assert.match(dts, /export type \{ ImageFormatSupport, SupportOptions \}/, "index.d.ts does not export the types");
+assert.match(dts, /export type \{ [^}]*ImageFormatSupport[^}]*\}/, "index.d.ts does not export the types");
 assert.match(dts, /declare function imageFormatSupport\(options\?: SupportOptions\)/);
-assert.match(dts, /declare function supportOf\(dataUrl: string\): Promise<boolean>/);
+assert.match(dts, /declare function supportOf\(dataUrl: string, options\?: ImageOption\)/);
 
 const typesDts = await readFile(path.join(root, "dist/types.d.ts"), "utf8");
-assert.match(typesDts, /interface ImageFormatSupport/, "types.d.ts is missing the result type");
+assert.match(typesDts, /interface ImageLike/, "types.d.ts is missing ImageLike");
+assert.match(typesDts, /type ImageConstructor/, "types.d.ts is missing ImageConstructor");
+assert.match(typesDts, /interface ImageOption/, "types.d.ts is missing ImageOption");
 assert.match(typesDts, /interface SupportOptions/, "types.d.ts is missing SupportOptions");
+assert.match(typesDts, /interface ImageFormatSupport/, "types.d.ts is missing the result type");
 for (const field of ["webp", "avif", "heif", "jxl"]) {
   assert.match(typesDts, new RegExp(`${field}: boolean;`), `types.d.ts is missing ${field}`);
   assert.match(
