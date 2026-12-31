@@ -62,6 +62,11 @@ try {
   assert.equal(result.cachedPromise, true, "imageFormatSupport() should cache its promise");
   assert.equal(result.cachedResult, true, "imageFormatSupport() should cache its result");
 
+  // The per-format entries agree with the combined result, and the combined
+  // detector reuses them instead of probing a second time.
+  assert.deepEqual(result.perFormat, result.result, "per-format entries disagree with imageFormatSupport()");
+  assert.deepEqual(result.subpathCached, { webp: true, avif: true, heif: true }, "per-format probes should be cached");
+
   // The UMD build must register the global in a plain <script> environment.
   assert.equal(result.umdGlobal, "function", "UMD build did not set window.imageFormatSupport");
   assert.deepEqual(result.umdResult, result.result, "UMD and ESM builds disagree");

@@ -3,16 +3,21 @@
  * harness asserts on, and parks them on window.__result.
  */
 import { imageFormatSupport } from "image-format-support";
+import { avifSupport } from "image-format-support/avif";
+import { heifSupport } from "image-format-support/heif";
+import { webpSupport } from "image-format-support/webp";
 
-// The data URLs the library probes, read straight out of the source so the
-// independent probe below tests the very same bytes.
-import srcText from "../../src/index.ts?raw";
+// The data URLs the library probes, read straight out of the per-format
+// sources so the independent probe below tests the very same bytes.
+import avifSrc from "../../src/avif.ts?raw";
+import heifSrc from "../../src/heif.ts?raw";
+import webpSrc from "../../src/webp.ts?raw";
 
 // The UMD build, loaded the way a <script> tag on a CDN would load it.
 import umdUrl from "../../dist/index.umd.js?url";
 
-const dataUrls = [...srcText.matchAll(/data:image\/\w+;base64,[A-Za-z0-9+/=]+/g)].map((m) => m[0]);
-const urlFor = (type) => dataUrls.find((url) => url.startsWith(`data:image/${type}`));
+const sources = { webp: webpSrc, avif: avifSrc, heif: heifSrc };
+const urlFor = (type) => sources[type].match(/data:image\/\w+;base64,[A-Za-z0-9+/=]+/)?.[0];
 
 /**
  * Independent probe: decode with a fresh <img>, no timeout, report whether the
@@ -40,11 +45,20 @@ function loadUmd(url) {
 }
 
 async function run() {
+  // Ask the per-format entries first: the combined detector must reuse them.
+  const perFormatPromises = { webp: webpSupport(), avif: avifSupport(), heif: heifSupport() };
+
   const first = imageFormatSupport();
   const second = imageFormatSupport();
 
   const result = await first;
   const again = await second;
+
+  const perFormat = {
+    webp: await perFormatPromises.webp,
+    avif: await perFormatPromises.avif,
+    heif: await perFormatPromises.heif,
+  };
 
   await loadUmd(umdUrl);
 
@@ -54,6 +68,12 @@ async function run() {
     keyTypes: Object.fromEntries(Object.entries(result).map(([k, v]) => [k, typeof v])),
     cachedPromise: first === second,
     cachedResult: result === again,
+    perFormat,
+    subpathCached: {
+      webp: webpSupport() === perFormatPromises.webp,
+      avif: avifSupport() === perFormatPromises.avif,
+      heif: heifSupport() === perFormatPromises.heif,
+    },
     probe: {
       webp: await probe(urlFor("webp")),
       avif: await probe(urlFor("avif")),

@@ -3,8 +3,9 @@
  *
  * The library itself only does anything in a browser, so this covers what can
  * be verified without one: the vite build's artifacts are present and shaped
- * as package.json promises, the ESM and CommonJS entries load, and the type
- * declarations match the returned object.
+ * as package.json promises, the ESM / CommonJS / per-format entries load, the
+ * per-format builds only carry their own format, and the type declarations
+ * cover the returned object.
  *
  * Run with: npm run test:node (or `npm test`, which builds first)
  */
@@ -18,6 +19,7 @@ const root = path.resolve(here, "../..");
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 
 const missing = " — run `npm run build` first";
+const formats = ["avif", "webp", "heif"];
 
 // 1. Every entry point package.json advertises must exist.
 const entryPoints = [
@@ -27,6 +29,7 @@ const entryPoints = [
   pkg.unpkg,
   pkg.jsdelivr,
   ...Object.values(pkg.exports["."]),
+  ...formats.flatMap((format) => Object.values(pkg.exports[`./${format}`])),
 ];
 for (const entry of entryPoints) {
   assert.ok(entry, "package.json has an empty entry point");
@@ -35,28 +38,57 @@ for (const entry of entryPoints) {
   });
 }
 
-// 2. The ESM entry exposes the named export.
+// 2. The ESM entry exposes the combined detector and the per-format ones.
 const esm = await import(path.join(root, pkg.exports["."].import));
-assert.deepEqual(Object.keys(esm), ["imageFormatSupport"]);
-assert.equal(typeof esm.imageFormatSupport, "function");
+assert.deepEqual(Object.keys(esm).sort(), [
+  "avifSupport",
+  "heifSupport",
+  "imageFormatSupport",
+  "webpSupport",
+]);
+for (const name of Object.keys(esm)) {
+  assert.equal(typeof esm[name], "function", `${name} should be a function`);
+}
 
 // 3. The CommonJS entry returns the function itself, so both
 //    `require('image-format-support')()` and the browser global work.
 const cjs = (await import("node:module")).createRequire(import.meta.url)(path.join(root, pkg.main));
 assert.equal(typeof cjs, "function", "require() should return the function itself");
 
-// 4. The UMD file is what `<script>` tags load: it must set a global.
+// 4. Each `image-format-support/<format>` subpath loads on its own and only
+//    ships its own data URI — that is the whole point of the split.
+for (const format of formats) {
+  const entry = pkg.exports[`./${format}`];
+  const mod = await import(path.join(root, entry.import));
+  assert.deepEqual(Object.keys(mod), [`${format}Support`]);
+
+  const code = await readFile(path.join(root, entry.import), "utf8");
+  assert.ok(code.includes(`data:image/${format};base64,`), `${format} bundle has no probe image`);
+  for (const other of formats.filter((f) => f !== format)) {
+    assert.ok(
+      !code.includes(`data:image/${other};base64,`),
+      `${format} bundle leaks the ${other} probe image`,
+    );
+  }
+}
+
+// 5. The UMD file is what `<script>` tags load: it must set a global.
 const umd = await readFile(path.join(root, pkg.unpkg), "utf8");
 assert.match(umd, /^\(function\(global, factory\)/, "UMD wrapper is missing");
 assert.match(umd, /global\.imageFormatSupport = factory\(\)/, "UMD build does not set the global");
 assert.ok(umd.includes("return imageFormatSupport;"), "UMD build does not return the function");
 
-// 5. Types are emitted by tsc and cover every field of the result.
+// 6. Types are emitted by tsc and cover every field of the result.
 const dts = await readFile(path.join(root, pkg.types), "utf8");
 assert.match(dts, /interface ImageFormatSupport/, "index.d.ts is missing the result type");
 assert.match(dts, /declare function imageFormatSupport\(\): Promise<ImageFormatSupport>;/);
 for (const field of ["webp", "avif", "heif"]) {
   assert.match(dts, new RegExp(`${field}: boolean;`), `index.d.ts is missing ${field}`);
+  assert.match(
+    await readFile(path.join(root, pkg.exports[`./${field}`].types), "utf8"),
+    new RegExp(`declare function ${field}Support\\(\\): Promise<boolean>;`),
+    `${field}.d.ts is missing ${field}Support`,
+  );
 }
 
 console.log("✔ node checks passed");

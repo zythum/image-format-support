@@ -24,6 +24,21 @@
       "require": "./dist/index.umd.cjs",
       "default": "./dist/index.umd.js"
     },
+    "./avif": {
+      "types": "./dist/avif.d.ts",
+      "import": "./dist/avif.js",
+      "default": "./dist/avif.js"
+    },
+    "./webp": {
+      "types": "./dist/webp.d.ts",
+      "import": "./dist/webp.js",
+      "default": "./dist/webp.js"
+    },
+    "./heif": {
+      "types": "./dist/heif.d.ts",
+      "import": "./dist/heif.js",
+      "default": "./dist/heif.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

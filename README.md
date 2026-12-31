@@ -21,6 +21,19 @@ imageFormatSupport().then((result) => {
 
 ```
 
+### One format at a time
+
+Each format has its own entry, so a bundler only pulls the probe image you
+actually use. They are also re-exported from the main entry.
+
+```ts
+import { avifSupport } from 'image-format-support/avif';
+import { webpSupport } from 'image-format-support/webp';
+import { heifSupport } from 'image-format-support/heif';
+
+avifSupport().then((supported) => console.log(`supports avif:` + supported));
+```
+
 For `<script>` tags, the UMD build exposes the function as a global:
 
 ```html

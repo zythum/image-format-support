@@ -8,14 +8,15 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 /**
  * Library build. `npm run build` runs it twice, then emits the types:
  *
- *   vite build             -> dist/index.js  (ESM, named export)
+ *   vite build             -> dist/index.js + dist/{avif,webp,heif}.js (ESM)
  *   vite build --mode umd  -> dist/index.umd.js  (browser global)
  *                             dist/index.umd.cjs (for `require`)
- *   tsc -p tsconfig.build.json -> dist/index.d.ts
+ *   tsc -p tsconfig.build.json -> dist/*.d.ts
  *
- * The UMD build has its own entry (src/umd.ts) because the browser global has
- * to stay a callable function — `window.imageFormatSupport()` — while the ESM
- * entry keeps the named export.
+ * The ESM build has one entry per format so `image-format-support/avif` only
+ * pulls the avif probe, not the other two. The UMD build has its own entry
+ * (src/umd.ts) because the browser global has to stay a callable function —
+ * `window.imageFormatSupport()` — while the ESM entry keeps named exports.
  */
 export default defineConfig(({ mode }) => {
   const umd = mode === "umd";
@@ -33,9 +34,22 @@ export default defineConfig(({ mode }) => {
             fileName: () => "index.umd.js",
           }
         : {
-            entry: path.resolve(root, "src/index.ts"),
+            entry: {
+              index: path.resolve(root, "src/index.ts"),
+              avif: path.resolve(root, "src/avif.ts"),
+              webp: path.resolve(root, "src/webp.ts"),
+              heif: path.resolve(root, "src/heif.ts"),
+            },
             formats: ["es"],
-            fileName: () => "index.js",
+            fileName: (_format, entryName) => `${entryName}.js`,
+          },
+      rollupOptions: umd
+        ? {}
+        : {
+            output: {
+              // One shared chunk holds checkImage (and nothing else).
+              chunkFileNames: "[name].js",
+            },
           },
     },
     plugins: [
