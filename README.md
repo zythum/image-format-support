@@ -97,6 +97,22 @@ const imageFormatSupport = require('image-format-support');
 imageFormatSupport().then(console.log);
 ```
 
+## Browser support (measured)
+
+What `imageFormatSupport()` reports on macOS, cross-checked against a plain
+`<img>` decode of the same bytes:
+
+| Format | Chrome (headless) | Safari 27.2 |
+| --- | --- | --- |
+| webp | ✅ | ✅ |
+| avif | ✅ | ✅ |
+| heif | ❌ | ✅ |
+| jxl | ✅ | ✅ |
+
+HEIF is the interesting one: Safari decodes it with the macOS decoders, Chrome
+does not. That is why the tests compare every probe against an independent
+`<img>` decode instead of asserting a fixed answer.
+
 ## Development
 
 ```bash
