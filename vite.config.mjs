@@ -39,6 +39,7 @@ export default defineConfig(({ mode }) => {
               avif: path.resolve(root, "src/avif.ts"),
               webp: path.resolve(root, "src/webp.ts"),
               heif: path.resolve(root, "src/heif.ts"),
+              jxl: path.resolve(root, "src/jxl.ts"),
             },
             formats: ["es"],
             fileName: (_format, entryName) => `${entryName}.js`,

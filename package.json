@@ -1,7 +1,7 @@
 {
   "name": "image-format-support",
   "version": "0.1.0",
-  "description": "Detect support for image formats(avif/heif/webp) in the browser",
+  "description": "Detect support for image formats(avif/heif/webp/jxl) in the browser",
   "keywords": [
     "browser",
     "detect",
@@ -9,7 +9,8 @@
     "support",
     "avif",
     "heif",
-    "webp"
+    "webp",
+    "jxl"
   ],
   "type": "module",
   "main": "./dist/index.umd.cjs",
@@ -38,6 +39,11 @@
       "types": "./dist/heif.d.ts",
       "import": "./dist/heif.js",
       "default": "./dist/heif.js"
+    },
+    "./jxl": {
+      "types": "./dist/jxl.d.ts",
+      "import": "./dist/jxl.js",
+      "default": "./dist/jxl.js"
     },
     "./package.json": "./package.json"
   },

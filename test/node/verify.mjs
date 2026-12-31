@@ -4,8 +4,9 @@
  * The library itself only does anything in a browser, so this covers what can
  * be verified without one: the vite build's artifacts are present and shaped
  * as package.json promises, the ESM / CommonJS / per-format entries load, the
- * per-format builds only carry their own format, and the type declarations
- * cover the returned object.
+ * per-format builds only carry their own format, the type declarations cover
+ * the returned object, and calling the detectors outside a browser (SSR)
+ * resolves instead of throwing.
  *
  * Run with: npm run test:node (or `npm test`, which builds first)
  */
@@ -19,7 +20,7 @@ const root = path.resolve(here, "../..");
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 
 const missing = " — run `npm run build` first";
-const formats = ["avif", "webp", "heif"];
+const formats = ["avif", "webp", "heif", "jxl"];
 
 // 1. Every entry point package.json advertises must exist.
 const entryPoints = [
@@ -38,12 +39,15 @@ for (const entry of entryPoints) {
   });
 }
 
-// 2. The ESM entry exposes the combined detector and the per-format ones.
+// 2. The ESM entry exposes the combined detector, the per-format ones and the
+//    generic probe.
 const esm = await import(path.join(root, pkg.exports["."].import));
 assert.deepEqual(Object.keys(esm).sort(), [
   "avifSupport",
   "heifSupport",
   "imageFormatSupport",
+  "jxlSupport",
+  "supportOf",
   "webpSupport",
 ]);
 for (const name of Object.keys(esm)) {
@@ -72,21 +76,40 @@ for (const format of formats) {
   }
 }
 
-// 5. The UMD file is what `<script>` tags load: it must set a global.
+// 5. No <img> here (SSR / Node / worker): the detectors must resolve false
+//    rather than reject — and the result is cached like any other.
+const ssr = await esm.imageFormatSupport();
+assert.deepEqual(ssr, { webp: false, avif: false, heif: false, jxl: false });
+assert.equal(await esm.avifSupport(), false);
+assert.equal(await esm.supportOf("data:image/webp;base64,AAAA"), false);
+
+// 6. Caching and freshCache.
+const cached = esm.imageFormatSupport();
+assert.equal(esm.imageFormatSupport(), cached, "the probe promise should be cached");
+const fresh = esm.imageFormatSupport({ freshCache: true });
+assert.notEqual(fresh, cached, "freshCache should not hand back the cached promise");
+assert.equal(esm.imageFormatSupport(), fresh, "freshCache should replace the cache");
+
+// 7. The UMD file is what `<script>` tags load: it must set a global.
 const umd = await readFile(path.join(root, pkg.unpkg), "utf8");
 assert.match(umd, /^\(function\(global, factory\)/, "UMD wrapper is missing");
 assert.match(umd, /global\.imageFormatSupport = factory\(\)/, "UMD build does not set the global");
 assert.ok(umd.includes("return imageFormatSupport;"), "UMD build does not return the function");
 
-// 6. Types are emitted by tsc and cover every field of the result.
+// 8. Types are emitted by tsc and cover every field of the result.
 const dts = await readFile(path.join(root, pkg.types), "utf8");
-assert.match(dts, /interface ImageFormatSupport/, "index.d.ts is missing the result type");
-assert.match(dts, /declare function imageFormatSupport\(\): Promise<ImageFormatSupport>;/);
-for (const field of ["webp", "avif", "heif"]) {
-  assert.match(dts, new RegExp(`${field}: boolean;`), `index.d.ts is missing ${field}`);
+assert.match(dts, /export type \{ ImageFormatSupport, SupportOptions \}/, "index.d.ts does not export the types");
+assert.match(dts, /declare function imageFormatSupport\(options\?: SupportOptions\)/);
+assert.match(dts, /declare function supportOf\(dataUrl: string\): Promise<boolean>/);
+
+const typesDts = await readFile(path.join(root, "dist/types.d.ts"), "utf8");
+assert.match(typesDts, /interface ImageFormatSupport/, "types.d.ts is missing the result type");
+assert.match(typesDts, /interface SupportOptions/, "types.d.ts is missing SupportOptions");
+for (const field of ["webp", "avif", "heif", "jxl"]) {
+  assert.match(typesDts, new RegExp(`${field}: boolean;`), `types.d.ts is missing ${field}`);
   assert.match(
     await readFile(path.join(root, pkg.exports[`./${field}`].types), "utf8"),
-    new RegExp(`declare function ${field}Support\\(\\): Promise<boolean>;`),
+    new RegExp(`declare function ${field}Support\\(options\\?: SupportOptions\\): Promise<boolean>;`),
     `${field}.d.ts is missing ${field}Support`,
   );
 }

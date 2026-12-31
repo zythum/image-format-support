@@ -15,6 +15,7 @@ export default defineConfig({
       { find: /^image-format-support\/avif$/, replacement: dist("avif.js") },
       { find: /^image-format-support\/webp$/, replacement: dist("webp.js") },
       { find: /^image-format-support\/heif$/, replacement: dist("heif.js") },
+      { find: /^image-format-support\/jxl$/, replacement: dist("jxl.js") },
       { find: /^image-format-support$/, replacement: dist("index.js") },
     ],
   },

@@ -1,21 +1,30 @@
 /**
  * Decode `url` in a detached <img> and report whether the browser produced a
- * 2x2 bitmap. A 100ms deadline keeps an unsupported format from hanging — it
- * resolves `false` instead.
+ * 2x2 bitmap.
+ *
+ * `img.decode()` settles once the bitmap is really decoded (or has failed), so
+ * there is no "decoding took longer than the timeout" race. Environments
+ * without <img> — Node, SSR, workers — resolve `false`.
  */
 export function checkImage(url: string): Promise<boolean> {
-  return new Promise(function (resolve) {
-    var img = new Image();
-    var timer = setTimeout(() => {
-      img.onload = img.onerror = function () {};
-      clearTimeout(timer);
-      resolve(false);
-    }, 100);
-    img.onload = img.onerror = function () {
-      img.onload = img.onerror = function () {};
-      clearTimeout(timer);
-      resolve(img.height === 2);
-    };
-    img.src = url;
-  });
+  if (typeof Image === "undefined") {
+    return Promise.resolve(false);
+  }
+
+  const img = new Image();
+
+  if (typeof img.decode !== "function") {
+    // Very old browsers only have the load/error events.
+    return new Promise(function (resolve) {
+      img.onload = () => resolve(img.naturalHeight === 2);
+      img.onerror = () => resolve(false);
+      img.src = url;
+    });
+  }
+
+  img.src = url;
+  return img.decode().then(
+    () => img.naturalHeight === 2,
+    () => false,
+  );
 }

@@ -40,17 +40,17 @@ try {
   console.log(JSON.stringify(result, null, 2));
 
   assert.equal(result.ok, true, `imageFormatSupport() threw in the browser:\n${result.error}`);
-  assert.deepEqual(Object.keys(result.result).sort(), ["avif", "heif", "webp"]);
-  assert.deepEqual(result.keyTypes, { webp: "boolean", avif: "boolean", heif: "boolean" });
+  assert.deepEqual(Object.keys(result.result).sort(), ["avif", "heif", "jxl", "webp"]);
+  assert.deepEqual(result.keyTypes, { webp: "boolean", avif: "boolean", heif: "boolean", jxl: "boolean" });
 
   // Chrome has shipped WebP and AVIF for years — both must report true.
   assert.equal(result.result.webp, true, "Chrome should support webp");
   assert.equal(result.result.avif, true, "Chrome should support avif");
 
-  // HEIF depends on OS decoders, so compare against an independent probe
-  // instead of asserting a fixed answer. The same goes for the other two:
-  // the library must agree with a plain <img> decode of the same bytes.
-  for (const format of ["webp", "avif", "heif"]) {
+  // HEIF and JXL depend on the browser/OS decoders, so compare against an
+  // independent probe instead of asserting a fixed answer. The same goes for
+  // webp/avif: the library must agree with a plain <img> decode of the same bytes.
+  for (const format of ["webp", "avif", "heif", "jxl"]) {
     assert.equal(
       result.result[format],
       result.probe[format],
@@ -65,7 +65,23 @@ try {
   // The per-format entries agree with the combined result, and the combined
   // detector reuses them instead of probing a second time.
   assert.deepEqual(result.perFormat, result.result, "per-format entries disagree with imageFormatSupport()");
-  assert.deepEqual(result.subpathCached, { webp: true, avif: true, heif: true }, "per-format probes should be cached");
+  assert.deepEqual(
+    result.subpathCached,
+    { webp: true, avif: true, heif: true, jxl: true },
+    "per-format probes should be cached",
+  );
+
+  // freshCache re-runs the probe and hands the new promise to the cache.
+  assert.equal(result.freshCache.newPromise, true, "freshCache should not return the cached promise");
+  assert.equal(result.freshCache.replacedCache, true, "freshCache should replace the cache");
+  assert.equal(result.freshCache.sameResult, true, "a re-probe should agree with the first result");
+  assert.equal(result.freshCache.perFormatNewPromise, true, "subpath freshCache should re-probe");
+  assert.equal(result.freshCache.perFormatReplacedCache, true, "subpath freshCache should replace its cache");
+
+  // supportOf: probes whatever data URL it is given, and fails closed.
+  assert.equal(result.supportOf.webp, result.probe.webp, "supportOf should agree with the probe");
+  assert.equal(result.supportOf.bogus, false, "a broken data URL must report false");
+  assert.equal(result.supportOf.garbage, false, "a non-URL must report false");
 
   // The UMD build must register the global in a plain <script> environment.
   assert.equal(result.umdGlobal, "function", "UMD build did not set window.imageFormatSupport");
