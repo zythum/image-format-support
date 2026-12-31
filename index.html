@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>image-format-support</title>
+  <style>
+    body {
+      background-color: #333;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  jpg: <img src="./sample_2x2.jpg" width="20"><br/>
+  webp: <img src="./sample_2x2.webp" width="20"><br/>
+  avif: <img src="./sample_2x2.avif" width="20"><br/>
+  heif: <img src="./sample_2x2.heif" width="20"><br/>
+  <pre id="result"></pre><br/>
+  <script src="./index.js"></script>
+  <script>
+    console.time('costs');
+    imageFormatSupport().then((result) => {
+      console.timeEnd('costs');
+      document.getElementById('result').innerHTML = JSON.stringify(result, '', '  ');
+    });
+  </script>
+</body>
+</html>

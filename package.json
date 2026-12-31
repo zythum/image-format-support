@@ -1,0 +1,27 @@
+{
+  "name": "image-format-support",
+  "version": "0.0.2",
+  "description": "Detect support for image formats(avif/heif/webp) in the browser",
+  "keywords": [
+    "browser",
+    "detect",
+    "image",
+    "support",
+    "avif",
+    "heif",
+    "webp"
+  ],
+  "main": "index.js",
+  "module": "index.module.js",
+  "types": "index.d.ts",
+  "author": "zythum <zythum02@gmail.com>",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zythum/image-format-support.git"
+  },
+  "homepage": "https://github.com/zythum/image-format-support#readme",
+  "bugs": {
+    "url": "https://github.com/zythum/image-format-support/issues"
+  }
+}
