@@ -1,6 +1,6 @@
 {
   "name": "image-format-support",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "Detect support for image formats(avif/heif/webp) in the browser",
   "keywords": [
     "browser",
